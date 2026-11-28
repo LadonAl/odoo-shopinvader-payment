@@ -23,7 +23,6 @@ class TestPaymentStripe(TestPaymentCommon):
         cls.stripe_provider = cls.env.ref("payment.payment_provider_stripe")
         cls.stripe_provider.write(
             {
-                "state": "test",
                 "is_published": True,
                 "stripe_secret_key": "dummy_secret_key",
                 "stripe_publishable_key": "dummy_publishable_key",
@@ -31,14 +30,10 @@ class TestPaymentStripe(TestPaymentCommon):
             }
         )
 
-        cls.stripe_method_1 = cls.env.ref("payment.payment_method_paypal")
+        cls.stripe_method_1 = cls.env.ref("payment_stripe.payment_method_paypal")
 
-        cls.stripe_method_2 = cls.env.ref("payment.payment_method_card")
+        cls.stripe_method_2 = cls.env.ref("payment_stripe.payment_method_card")
 
-        cls.stripe_provider.payment_method_ids = [
-            cls.stripe_method_1.id,
-            cls.stripe_method_2.id,
-        ]
         cls.stripe_method_1.write({"active": True})
         cls.stripe_method_2.write({"active": True})
 
@@ -55,6 +50,11 @@ class TestPaymentStripe(TestPaymentCommon):
             company_id=self.payable_rec.company_id.id,
         )
         self.encoded_payable = payable.encode(self.env)
+
+    def _run_processing(self):
+        """Run the cron that processes the payment data queued by the return route."""
+        with self.registry_test_mode():
+            self.env(su=True).ref("payment.processing_cron").method_direct_trigger()
 
     def _amount_and_currency(self, tx):
         return {
@@ -140,6 +140,11 @@ class TestPaymentStripe(TestPaymentCommon):
 
         self.assertEqual(response.status_code, status.HTTP_303_SEE_OTHER, response.text)
         self.assertIn("www.example.com/redirect", response.headers["Location"])
+        # The payment data are queued, not processed in the request
+        self.assertIn("status=pending", response.headers["Location"])
+        self.assertEqual(tx.state, "draft")
+        self.assertEqual(len(tx.payment_data_ids), 1)
+        self._run_processing()
         self.assertEqual(tx.state, "pending")
 
     def test_stripe_checkout_return_wrong_reference(self):
@@ -199,4 +204,6 @@ class TestPaymentStripe(TestPaymentCommon):
                 follow_redirects=False,
             )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.text)
+        self._run_processing()
         self.assertEqual(tx.state, "draft")
+        self.assertFalse(tx.payment_data_ids)
