@@ -4,7 +4,10 @@
 from fastapi import status
 from requests import Response
 
+from odoo.exceptions import ValidationError
+
 from ..routers import payment_router
+from ..routers.payment import payment_helper
 from ..routers.utils import Payable
 from .common import TestPaymentCommon
 
@@ -130,4 +133,29 @@ class TestPaymentCart(TestPaymentCommon):
                 response.status_code,
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
                 response.text,
+            )
+
+    def test_get_tx_from_notification_data(self):
+        helper = payment_helper(self.env)
+        data = {
+            "payable": self.encoded_payable,
+            "flow": "redirect",
+            "method_id": self.demo_method_1.id,
+            "frontend_redirect_url": "www.rtbf.be",
+        }
+        with self._create_test_client(router=payment_router) as test_client:
+            response: Response = test_client.post("/payment/transactions", json=data)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.text)
+        tx = helper._get_tx_from_notification_data(
+            self.demo_provider.code, {"reference": self.payable_rec.name}
+        )
+        self.assertEqual(tx.reference, self.payable_rec.name)
+        with (
+            self.assertRaises(ValidationError),
+            self.assertLogs(
+                "odoo.addons.payment.models.payment_transaction", level="WARNING"
+            ),
+        ):
+            helper._get_tx_from_notification_data(
+                self.demo_provider.code, {"reference": "unknown"}
             )
