@@ -30,7 +30,7 @@ class TestPayCart(TestPaymentCommon):
             company_id=cls.cart.company_id.id,
         )
         cls.encoded_payable = payable.encode(cls.env)
-        cls.user.groups_id |= cls.env.ref(
+        cls.user.group_ids |= cls.env.ref(
             "shopinvader_api_security_sale.shopinvader_sale_user_group"
         )
 
