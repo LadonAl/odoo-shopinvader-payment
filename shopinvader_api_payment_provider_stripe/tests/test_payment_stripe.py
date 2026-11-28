@@ -7,6 +7,7 @@ from unittest.mock import patch
 from fastapi import status
 from requests import Response
 
+from odoo.addons.payment import utils as payment_utils
 from odoo.addons.shopinvader_api_payment.routers.utils import Payable
 from odoo.addons.shopinvader_api_payment.tests.common import TestPaymentCommon
 
@@ -55,6 +56,12 @@ class TestPaymentStripe(TestPaymentCommon):
         )
         self.encoded_payable = payable.encode(self.env)
 
+    def _amount_and_currency(self, tx):
+        return {
+            "amount": payment_utils.to_minor_currency_units(tx.amount, tx.currency_id),
+            "currency": tx.currency_id.name.lower(),
+        }
+
     def test_stripe_payment_transaction(self):
         data = {
             "payable": self.encoded_payable,
@@ -74,12 +81,8 @@ class TestPaymentStripe(TestPaymentCommon):
         with (
             self._create_test_client(router=payment_router) as test_client,
             patch(
-                "odoo.addons.payment_stripe.controllers.main.StripeController"
-                "._verify_notification_signature"
-            ),
-            patch(
-                "odoo.addons.payment_stripe.models.payment_provider.PaymentProvider"
-                "._stripe_make_request",
+                "odoo.addons.payment.models.payment_provider.PaymentProvider"
+                "._send_api_request",
                 return_value=payment_method_response,
             ),
             patch.object(
@@ -118,13 +121,14 @@ class TestPaymentStripe(TestPaymentCommon):
             "id": "pm_1KVZSNAlCFm536g8sYB92I1G",
             "status": "pending",
             "description": self.payable_rec.name,
+            **self._amount_and_currency(tx),
         }
 
         with (
             self._create_test_client(router=payment_router) as test_client,
             patch(
-                "odoo.addons.payment_stripe.models.payment_provider.PaymentProvider"
-                "._stripe_make_request",
+                "odoo.addons.payment.models.payment_provider.PaymentProvider"
+                "._send_api_request",
                 return_value=payment_response,
             ),
         ):
@@ -171,12 +175,13 @@ class TestPaymentStripe(TestPaymentCommon):
             "id": "pm_1KVZSNAlCFm536g8sYB92I1G",
             "status": "succeeded",
             "description": "another reference",
+            **self._amount_and_currency(tx),
         }
         with (
             self._create_test_client(router=payment_router) as test_client,
             patch(
-                "odoo.addons.payment_stripe.models.payment_provider.PaymentProvider"
-                "._stripe_make_request",
+                "odoo.addons.payment.models.payment_provider.PaymentProvider"
+                "._send_api_request",
                 return_value=payment_response,
             ),
             self.assertLogs(
