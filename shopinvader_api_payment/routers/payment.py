@@ -10,6 +10,7 @@ from urllib.parse import urljoin
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from odoo import api
+from odoo.exceptions import ValidationError
 
 from odoo.addons.fastapi.dependencies import odoo_env
 from odoo.addons.payment.models.payment_method import PaymentMethod
@@ -88,11 +89,16 @@ class PaymentHelper(VirtualModel):
     def _get_tx_from_notification_data(
         self, provider: str, data: dict
     ) -> PaymentTransaction:
-        return (
-            self.env["payment.transaction"]
-            .sudo()
-            ._get_tx_from_notification_data(provider, data)
+        tx_sudo = (
+            self.env["payment.transaction"].sudo()._search_by_reference(provider, data)
         )
+        if not tx_sudo:
+            raise ValidationError(
+                self.env._(
+                    "No transaction found matching reference %s.", data.get("reference")
+                )
+            )
+        return tx_sudo
 
     def _create_transaction(
         self,
@@ -126,6 +132,9 @@ class PaymentHelper(VirtualModel):
         tx_values = tx_sudo._get_processing_values()
         # future:
         tx_values.pop("should_tokenize")
+        # added to the processing values in 19.0
+        tx_values.pop("state")
+        tx_values.pop("state_message")
         return TransactionProcessingValues(flow="redirect", **tx_values)
 
     def _decode_payable(self, payable: str) -> Payable:
@@ -282,6 +291,6 @@ def transaction(
     rv = helper._handle_payment_flow(data, payable_obj, request)
     if not rv:
         raise NotImplementedError(
-            helper.env._("{flow} flow is supported").format(flow=data.flow)
+            helper.env._("%(flow)s flow is supported", flow=data.flow)
         )
     return rv
