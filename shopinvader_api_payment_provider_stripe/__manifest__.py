@@ -15,5 +15,5 @@
         "payment_stripe",
     ],
     "data": [],
-    "installable": True,
+    "installable": False,
 }

@@ -19,4 +19,5 @@
             "pyjwt",
         ],
     },
+    "installable": False,
 }
