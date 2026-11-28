@@ -7,7 +7,7 @@ import pprint
 from typing import Annotated
 from urllib.parse import quote_plus
 
-from fastapi import Depends, Request
+from fastapi import Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from odoo.addons.payment_stripe.controllers.main import (
@@ -49,6 +49,10 @@ def stripe_return_from_checkout(
             payload={"expand[]": "payment_method"},  # Expand all required objects.
             method="GET",
         )
+        if tx_sudo.reference != payment_intent.get("description"):
+            _logger.warning("Received payment data with incorrect reference")
+            raise HTTPException(403)
+
         secret_keys = tx_sudo._get_specific_secret_keys()
         logged_intent = {
             k: v for k, v in payment_intent.items() if k not in secret_keys

@@ -117,6 +117,7 @@ class TestPaymentStripe(TestPaymentCommon):
             "type": "card",
             "id": "pm_1KVZSNAlCFm536g8sYB92I1G",
             "status": "pending",
+            "description": self.payable_rec.name,
         }
 
         with (
@@ -136,3 +137,61 @@ class TestPaymentStripe(TestPaymentCommon):
         self.assertEqual(response.status_code, status.HTTP_303_SEE_OTHER, response.text)
         self.assertIn("www.example.com/redirect", response.headers["Location"])
         self.assertEqual(tx.state, "pending")
+
+    def test_stripe_checkout_return_wrong_reference(self):
+        """A payment intent created for another reference must be refused."""
+        data = {
+            "payable": self.encoded_payable,
+            "flow": "redirect",
+            "method_id": self.stripe_method_1.id,
+            "frontend_redirect_url": "https://www.example.com",
+        }
+
+        def mock_stripe_stripe_create_intent(self):
+            return {"client_secret": "secret"}
+
+        with (
+            self._create_test_client(router=payment_router) as test_client,
+            patch.object(
+                type(self.env["payment.transaction"]),
+                "_stripe_create_intent",
+                mock_stripe_stripe_create_intent,
+            ),
+        ):
+            response: Response = test_client.post("/payment/transactions", json=data)
+        self.assertEqual(response.status_code, status.HTTP_200_OK, response.text)
+        tx = self.env["payment.transaction"].search(
+            [("reference", "=", self.payable_rec.name)]
+        )
+        self.assertEqual(tx.state, "draft")
+
+        payment_response = {
+            "card": {"last4": "4242"},
+            "type": "card",
+            "id": "pm_1KVZSNAlCFm536g8sYB92I1G",
+            "status": "succeeded",
+            "description": "another reference",
+        }
+        with (
+            self._create_test_client(router=payment_router) as test_client,
+            patch(
+                "odoo.addons.payment_stripe.models.payment_provider.PaymentProvider"
+                "._stripe_make_request",
+                return_value=payment_response,
+            ),
+            self.assertLogs(
+                "odoo.addons.shopinvader_api_payment_provider_stripe"
+                ".routers.payment_stripe",
+                level="WARNING",
+            ),
+        ):
+            response = test_client.get(
+                "/payment/providers/stripe/checkout_return",
+                params={
+                    "reference": self.payable_rec.name,
+                    "redirect_url": "https://www.example.com/redirect",
+                },
+                follow_redirects=False,
+            )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN, response.text)
+        self.assertEqual(tx.state, "draft")
