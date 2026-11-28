@@ -45,7 +45,7 @@ class PaymentProvider(BaseModel):
             id=method.id,
             code=method.code,
             name=method.name,
-            state=provider.state,
+            state="enabled" if provider.is_live else "test",
             inline_form_view_rendered=rendered_views.get("inline_form_view_rendered"),
             express_checkout_form_view_rendered=rendered_views.get(
                 "express_checkout_form_view_rendered"

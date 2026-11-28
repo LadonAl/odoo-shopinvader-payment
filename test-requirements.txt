@@ -1,2 +1,8 @@
 odoo-test-helper
 httpx2  # For FastAPI tests
+odoo-addon-endpoint_route_handler @ git+https://github.com/LadonAl/web-api.git@20.0-mig-endpoint_route_handler#subdirectory=endpoint_route_handler
+odoo-addon-extendable @ git+https://github.com/LadonAl/rest-framework.git@20.0-mig-extendable#subdirectory=extendable
+odoo-addon-extendable_fastapi @ git+https://github.com/LadonAl/rest-framework.git@20.0-mig-extendable_fastapi#subdirectory=extendable_fastapi
+odoo-addon-fastapi @ git+https://github.com/LadonAl/rest-framework.git@20.0-mig-fastapi#subdirectory=fastapi
+odoo-addon-fastapi_endpoint_context @ git+https://github.com/LadonAl/rest-framework.git@20.0-mig-fastapi_endpoint_context#subdirectory=fastapi_endpoint_context
+odoo-addon-shopinvader_router_helper @ git+https://github.com/LadonAl/odoo-shopinvader.git@20.0-mig-shopinvader_router_helper#subdirectory=shopinvader_router_helper

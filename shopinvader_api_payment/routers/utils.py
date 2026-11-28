@@ -22,7 +22,7 @@ class Payable(BaseModel):
 
     @classmethod
     def _get_secret(cls, env: Environment) -> str:
-        secret = env["ir.config_parameter"].sudo().get_param("database.secret")
+        secret = env["ir.config_parameter"].sudo().get_str("database.secret")
         if not secret:
             raise ValueError("Missing database secret")
         return secret
