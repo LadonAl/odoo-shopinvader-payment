@@ -1,6 +1,7 @@
 # Copyright 2024 ACSONE SA (https://acsone.eu).
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import jwt
 from fastapi import status
 from requests import Response
 
@@ -159,3 +160,31 @@ class TestPaymentCart(TestPaymentCommon):
             helper._get_tx_from_notification_data(
                 self.demo_provider.code, {"reference": "unknown"}
             )
+
+    def test_payable_not_signed_with_database_secret(self):
+        """Transactions are created only for payables signed by the database.
+
+        The routes are public and create transactions in sudo mode: the signed
+        payable is the only thing binding the amount and the partner.
+        """
+        payable = Payable.decode(self.env, self.encoded_payable).model_dump()
+        payable["amount"] = 0.01
+        forged = jwt.encode(payload=payable, key="x" * 32, algorithm="HS256")
+        tx_count = self.env["payment.transaction"].search_count([])
+        with self._create_test_client(router=payment_router) as test_client:
+            response: Response = test_client.get(f"/payment/methods?payable={forged}")
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+            response = test_client.post(
+                "/payment/transactions",
+                json={
+                    "payable": forged,
+                    "flow": "redirect",
+                    "method_id": self.demo_method_1.id,
+                    "frontend_redirect_url": "www.rtbf.be",
+                },
+            )
+            self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            self.env["payment.transaction"].search_count([]),
+            tx_count,
+        )

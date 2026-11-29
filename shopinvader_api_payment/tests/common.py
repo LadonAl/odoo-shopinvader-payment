@@ -46,28 +46,33 @@ class TestPaymentCommon(FastAPITransactionCase):
     def init_provider(cls):
         cls.partner = cls.env["res.partner"].create({"name": "Customer"})
 
-        cls.demo_provider = cls.env.ref("payment.payment_provider_demo")
-        cls.demo_provider.write({"state": "test", "is_published": True})
+        # Payment methods belong to one provider since 20.0 and the demo provider
+        # and the payment methods of `payment` are gone: create them.
+        cls.demo_provider = cls.env["payment.provider"].create(
+            {"name": "Demo Provider", "code": "none", "is_published": True}
+        )
 
-        cls.demo_method_1 = cls.env.ref("payment.payment_method_paypal")
+        def create_method(name, code, primary=None):
+            return cls.env["payment.method"].create(
+                {
+                    "name": name,
+                    "code": code,
+                    "active": True,
+                    "provider_id": cls.demo_provider.id,
+                    "primary_payment_method_id": primary.id if primary else False,
+                }
+            )
 
-        cls.demo_method_2 = cls.env.ref("payment.payment_method_card")
+        cls.demo_method_1 = create_method("PayPal", "paypal")
+        cls.demo_method_2 = create_method("Card", "card")
 
-        cls.demo_2_brand_1 = cls.env.ref("payment.payment_method_amex")
-        cls.demo_2_brand_2 = cls.env.ref("payment.payment_method_caixa")
-        cls.demo_2_brand_3 = cls.env.ref("payment.payment_method_cartes_bancaires")
-
-        cls.demo_provider.payment_method_ids = [
-            cls.demo_method_1.id,
-            cls.demo_method_2.id,
-        ]
-        (
-            cls.demo_method_1
-            | cls.demo_method_2
-            | cls.demo_2_brand_1
-            | cls.demo_2_brand_2
-            | cls.demo_2_brand_3
-        ).write({"active": True})
+        cls.demo_2_brand_1 = create_method(
+            "American Express", "amex", cls.demo_method_2
+        )
+        cls.demo_2_brand_2 = create_method("Caixa", "caixa", cls.demo_method_2)
+        cls.demo_2_brand_3 = create_method(
+            "Cartes Bancaires", "cartes_bancaires", cls.demo_method_2
+        )
 
     def _create_payable_record(self, partner):
         return self.env["payable.test.model"].create(

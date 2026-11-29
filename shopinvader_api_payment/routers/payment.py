@@ -145,37 +145,30 @@ class PaymentHelper(VirtualModel):
             raise HTTPException(403) from e
 
     def _get_provider_for_method(self, method: PaymentMethod) -> PaymentProvider | None:
-        provider = method.provider_ids.filtered(lambda p: p.state != "disabled")
-        return provider[0] if provider else None
+        return method.provider_id if method.provider_id.active else None
 
     def _get_brands_for_method(self, method: PaymentMethod) -> list[PaymentMethod]:
         return method.brand_ids
 
     def _get_payment_provider_method_brands(self, payable_obj: Payable):
-        # This method is similar to Odoo's PaymentPortal.payment_pay
+        # This method is similar to Odoo's PaymentPortal._prepare_payment_form_values
         availability_report = {}
         providers_sudo = (
             self.env["payment.provider"]
             .sudo()
-            ._get_compatible_providers(
+            ._find_available_providers(
                 payable_obj.company_id,
                 payable_obj.partner_id,
                 payable_obj.amount,
-                report=availability_report,
                 currency_id=payable_obj.currency_id,
-            )
-        )
-        payment_methods_sudo = (
-            self.env["payment.method"]
-            .sudo()
-            ._get_compatible_payment_methods(
-                providers_sudo.ids,
-                payable_obj.partner_id,
                 report=availability_report,
             )
         )
+        payment_methods_sudo = providers_sudo._find_available_payment_methods(
+            payable_obj.partner_id,
+            report=availability_report,
+        )._deduplicate_by_code(report=availability_report)
         for method in payment_methods_sudo:
-            provider = method.provider_ids.filtered(lambda p: p.state != "disabled")
             provider = self._get_provider_for_method(method)
             if not provider:
                 continue
