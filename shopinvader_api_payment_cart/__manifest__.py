@@ -4,7 +4,7 @@
 {
     "name": "Shopinvader Api Payment Cart",
     "summary": "Adds logic to be able to pay current cart",
-    "version": "19.0.1.0.0",
+    "version": "20.0.1.0.0",
     "development_status": "Alpha",
     "license": "AGPL-3",
     "author": "ACSONE SA/NV,Shopinvader",
@@ -19,5 +19,4 @@
         "shopinvader_api_cart",
     ],
     "data": [],
-    "installable": False,
 }
