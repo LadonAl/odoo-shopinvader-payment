@@ -3,8 +3,7 @@
 import random
 import string
 
-from odoo_test_helper import FakeModelLoader
-
+from odoo.orm.model_classes import add_to_registry
 from odoo.tests.common import tagged
 
 from odoo.addons.extendable_fastapi.tests.common import FastAPITransactionCase
@@ -26,13 +25,22 @@ class TestPaymentCommon(FastAPITransactionCase):
             {
                 "name": "Test User",
                 "login": "user",
-                "groups_id": [(6, 0, [])],
+                "group_ids": [(6, 0, [])],
             }
         )
 
         cls.default_fastapi_running_user = cls.user
         cls.default_fastapi_authenticated_partner = partner.with_user(cls.user)
         cls.default_fastapi_router = payment_router
+
+        from .models import PayableTestModel  # pylint: disable=import-outside-toplevel
+
+        add_to_registry(cls.registry, PayableTestModel)
+        cls.registry._setup_models__(cls.env.cr, ["payable.test.model"])
+        cls.registry.init_models(
+            cls.env.cr, ["payable.test.model"], {"models_to_check": True}
+        )
+        cls.addClassCleanup(cls.registry.__delitem__, "payable.test.model")
 
     @classmethod
     def init_provider(cls):
@@ -60,18 +68,6 @@ class TestPaymentCommon(FastAPITransactionCase):
             | cls.demo_2_brand_2
             | cls.demo_2_brand_3
         ).write({"active": True})
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.loader = FakeModelLoader(self.env, self.__module__)
-        self.loader.backup_registry()
-        from .models import PayableTestModel  # pylint: disable=import-outside-toplevel
-
-        self.loader.update_registry((PayableTestModel,))
-
-    def tearDown(self):
-        self.loader.restore_registry()
-        super().tearDown()
 
     def _create_payable_record(self, partner):
         return self.env["payable.test.model"].create(
