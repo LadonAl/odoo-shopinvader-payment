@@ -4,7 +4,7 @@
 {
     "name": "Shopinvader Api Payment Provider Stripe",
     "summary": "Specific routes for Stripe payments from Shopinvader",
-    "version": "19.0.1.0.0",
+    "version": "20.0.1.0.0",
     "development_status": "Alpha",
     "license": "AGPL-3",
     "author": "ACSONE SA/NV,Shopinvader",
@@ -15,5 +15,4 @@
         "payment_stripe",
     ],
     "data": [],
-    "installable": False,
 }

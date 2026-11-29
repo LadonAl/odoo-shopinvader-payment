@@ -48,6 +48,7 @@ def stripe_return_from_checkout(
         if tx_sudo.operation != "validation"
         else f"setup_intents/{data.get('setup_intent')}"  # Fetch the SetupIntent.
     )
+    recorded = False
     try:
         response_content = tx_sudo._send_api_request(
             "GET",
@@ -68,11 +69,14 @@ def stripe_return_from_checkout(
             OdooStripeController._include_setup_intent_in_payment_data(
                 response_content, data
             )
-        # Process the payment data crafted with Stripe API's objects.
-        tx_sudo._process("stripe", data)
+        # Queue the payment data crafted with Stripe API's objects: they are processed
+        # by the cron of payment (not in this request), so the transaction is still
+        # not updated when the user is redirected.
+        tx_sudo._record(data)
+        recorded = True
 
     # Redirect the user to the status page
-    status = tx_state_to_redirect_status(tx_sudo.state)
+    status = "pending" if recorded else tx_state_to_redirect_status(tx_sudo.state)
     tx_reference = data.get("reference", "")
     redirect_url = data.get("redirect_url", "")
     return RedirectResponse(
